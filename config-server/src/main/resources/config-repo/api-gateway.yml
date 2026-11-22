@@ -1,0 +1,22 @@
+# API Gateway: single entry point for clients.
+server:
+  port: 8080
+
+spring:
+  cloud:
+    gateway:
+      routes:
+        - id: inventory-service
+          uri: lb://inventory-service
+          predicates:
+            - Path=/api/inventory/**
+        - id: request-service
+          uri: lb://request-service
+          predicates:
+            - Path=/api/requests/**
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway

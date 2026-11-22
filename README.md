@@ -1,0 +1,106 @@
+# BloodLink – Microservices (Running Project, Phase 2)
+
+Advanced Software Engineering (ICTS 6302), Islamic University of Gaza
+Student: Khalil Abdelfattah Kak (120260269), Instructor: Dr. Abdelkareem Alashqar
+
+BloodLink is a blood bank platform for blood-component inventory and hospital blood requests.
+This repository implements part of it as Spring Boot microservices, deployed with Docker Desktop.
+
+## Architecture
+
+```
+Client ──► API Gateway :8080 ──► inventory-service :8081 ──► inventory-db (PostgreSQL)
+                │          └──► request-service   :8082 ──► request-db   (PostgreSQL)
+                │                        │
+                │                        └── REST (lb://inventory-service) ──► inventory-service
+                ▼
+   Discovery Server (Eureka) :8761      Config Server :8888 (config for every service)
+```
+
+| Module | Port | Role |
+|---|---|---|
+| `config-server` | 8888 | Spring Cloud Config Server (native profile, files in `src/main/resources/config-repo`) |
+| `discovery-server` | 8761 | Eureka service registry |
+| `api-gateway` | 8080 | Spring Cloud Gateway, routes `/api/inventory/**` and `/api/requests/**` |
+| `inventory-service` | 8081 | Blood units and their status (owns `inventory_db`) |
+| `request-service` | 8082 | Hospital blood requests (owns `request_db`), reads stock from inventory-service |
+
+Each business service has its own PostgreSQL database (database-per-service).
+Request Service never reads the inventory database; it calls Inventory Service over REST,
+using a `@LoadBalanced` `RestTemplate` that resolves `http://inventory-service` through Eureka.
+
+Stack: Java 21, Spring Boot 3.4.5, Spring Cloud 2024.0, PostgreSQL 16, Docker Compose.
+
+## Run with Docker Desktop
+
+Requirements: Docker Desktop only (Maven and the JDK run inside the build containers).
+
+```bash
+docker compose up -d --build
+docker compose ps
+```
+
+Wait about 30–60 seconds after the containers start, so every service registers in Eureka
+and Request Service refreshes its registry cache. Then open:
+
+- Eureka dashboard: http://localhost:8761
+- Gateway: http://localhost:8080
+
+Stop with `docker compose down` (add `-v` to also delete the database volumes).
+
+If image downloads time out on a slow connection, build one service at a time:
+
+```bash
+docker compose build config-server
+docker compose build discovery-server
+docker compose build inventory-service
+docker compose build request-service
+docker compose build api-gateway
+docker compose up -d
+```
+
+## API (all through the gateway, http://localhost:8080)
+
+### Inventory Service
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/inventory/units?bloodGroup=&component=&status=` | Read: list units (filters optional), soonest expiry first |
+| GET | `/api/inventory/units/{id}` | Read: one unit |
+| POST | `/api/inventory/units` | Create: register a unit (starts as `AWAITING_SCREENING`) |
+| POST | `/api/inventory/units/{id}/screening` | Record screening result (`AVAILABLE` or `DISCARDED`) |
+| GET | `/api/inventory/availability?bloodGroup=&component=` | Read: allocatable stock count |
+
+### Request Service
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/requests?status=` | Read: request queue, newest first |
+| GET | `/api/requests/{id}` | Read: one request |
+| POST | `/api/requests` | Create: submit a request; stock is checked in Inventory Service |
+| GET | `/api/requests/{id}/availability` | Read: live stock for a request, fetched from Inventory Service |
+
+Values: blood groups `A_POS A_NEG B_POS B_NEG AB_POS AB_NEG O_POS O_NEG`;
+components `WHOLE_BLOOD RED_CELLS PLASMA PLATELETS`; urgency `ROUTINE URGENT EMERGENCY`.
+
+### Examples
+
+```bash
+# Read units
+curl "http://localhost:8080/api/inventory/units?bloodGroup=O_NEG"
+
+# Create a unit
+curl -X POST http://localhost:8080/api/inventory/units -H "Content-Type: application/json" \
+  -d '{"unitCode":"BU-0100","bloodGroup":"A_NEG","component":"RED_CELLS","volumeMl":280,
+       "collectionDate":"2026-11-21","expiryDate":"2027-01-02","storageLocation":"Fridge-R"}'
+
+# Create a hospital request (Request Service calls Inventory Service)
+curl -X POST http://localhost:8080/api/requests -H "Content-Type: application/json" \
+  -d '{"hospitalName":"Al-Shifa Hospital","requestedBy":"Sara Mansour","bloodGroup":"O_NEG",
+       "component":"RED_CELLS","unitsRequested":2,"urgency":"URGENT"}'
+
+# Live stock check for request 1 (service-to-service REST call)
+curl http://localhost:8080/api/requests/1/availability
+```
+
+Inventory Service seeds 10 sample units on first start.

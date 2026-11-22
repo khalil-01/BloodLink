@@ -1,0 +1,18 @@
+# Request Service: owns hospital blood requests (F07, F08) and reads stock from Inventory Service.
+server:
+  port: 8082
+
+spring:
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/request_db
+    username: ${DB_USER:request_user}
+    password: ${DB_PASSWORD:request_pass}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+
+bloodlink:
+  inventory:
+    # Logical name registered in Eureka; resolved by the client-side load balancer.
+    base-url: http://inventory-service

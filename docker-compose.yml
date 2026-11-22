@@ -1,0 +1,124 @@
+name: bloodlink
+
+services:
+  # ---------- Databases: one per microservice (database-per-service) ----------
+  inventory-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: inventory_db
+      POSTGRES_USER: inventory_user
+      POSTGRES_PASSWORD: inventory_pass
+    ports:
+      - "5433:5432"
+    volumes:
+      - inventory-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U inventory_user -d inventory_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  request-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: request_db
+      POSTGRES_USER: request_user
+      POSTGRES_PASSWORD: request_pass
+    ports:
+      - "5434:5432"
+    volumes:
+      - request-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U request_user -d request_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # ---------- Infrastructure ----------
+  config-server:
+    build: ./config-server
+    image: bloodlink/config-server:1.0.0
+    ports:
+      - "8888:8888"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8888/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
+
+  discovery-server:
+    build: ./discovery-server
+    image: bloodlink/discovery-server:1.0.0
+    environment:
+      EUREKA_HOSTNAME: discovery-server
+    ports:
+      - "8761:8761"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8761/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
+
+  api-gateway:
+    build: ./api-gateway
+    image: bloodlink/api-gateway:1.0.0
+    environment:
+      CONFIG_SERVER_URL: http://config-server:8888
+      EUREKA_URL: http://discovery-server:8761/eureka
+    ports:
+      - "8080:8080"
+    depends_on:
+      config-server:
+        condition: service_healthy
+      discovery-server:
+        condition: service_healthy
+    restart: on-failure
+
+  # ---------- Business microservices ----------
+  inventory-service:
+    build: ./inventory-service
+    image: bloodlink/inventory-service:1.0.0
+    environment:
+      CONFIG_SERVER_URL: http://config-server:8888
+      EUREKA_URL: http://discovery-server:8761/eureka
+      DB_HOST: inventory-db
+      DB_PORT: 5432
+      DB_USER: inventory_user
+      DB_PASSWORD: inventory_pass
+    ports:
+      - "8081:8081"
+    depends_on:
+      config-server:
+        condition: service_healthy
+      discovery-server:
+        condition: service_healthy
+      inventory-db:
+        condition: service_healthy
+    restart: on-failure
+
+  request-service:
+    build: ./request-service
+    image: bloodlink/request-service:1.0.0
+    environment:
+      CONFIG_SERVER_URL: http://config-server:8888
+      EUREKA_URL: http://discovery-server:8761/eureka
+      DB_HOST: request-db
+      DB_PORT: 5432
+      DB_USER: request_user
+      DB_PASSWORD: request_pass
+    ports:
+      - "8082:8082"
+    depends_on:
+      config-server:
+        condition: service_healthy
+      discovery-server:
+        condition: service_healthy
+      request-db:
+        condition: service_healthy
+    restart: on-failure
+
+volumes:
+  inventory-data:
+  request-data:
