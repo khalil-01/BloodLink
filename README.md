@@ -12,7 +12,7 @@ This repository implements part of it as Spring Boot microservices, deployed wit
 Client ──► API Gateway :8080 ──► inventory-service :8081 ──► inventory-db (PostgreSQL)
                 │          └──► request-service   :8082 ──► request-db   (PostgreSQL)
                 │                        │
-                │                        └── REST (lb://inventory-service) ──► inventory-service
+                │                        └── REST (http://inventory-service) ──► inventory-service
                 ▼
    Discovery Server (Eureka) :8761      Config Server :8888 (config for every service)
 ```
@@ -29,24 +29,30 @@ Each business service has its own PostgreSQL database (database-per-service).
 Request Service never reads the inventory database; it calls Inventory Service over REST,
 using a `@LoadBalanced` `RestTemplate` that resolves `http://inventory-service` through Eureka.
 
-Stack: Java 21, Spring Boot 3.4.5, Spring Cloud 2024.0, PostgreSQL 16, Docker Compose.
+Stack: Java 21, Spring Boot 3.4.5, Spring Cloud 2024.0.1, PostgreSQL 16, Docker Compose.
 
 ## Run with Docker Desktop
 
-Requirements: Docker Desktop only (Maven and the JDK run inside the build containers).
+Docker Desktop runs Maven and the JDK inside the build containers.
+All published ports bind to `127.0.0.1` on the host. The database credentials in Compose
+are local demo defaults. Use fictional data only. This coursework build has no authentication.
 
 ```bash
 docker compose up -d --build
 docker compose ps
 ```
 
-Wait about 30–60 seconds after the containers start, so every service registers in Eureka
-and Request Service refreshes its registry cache. Then open:
+Allow about a minute for the Eureka registry and the local service caches to refresh.
+Open the dashboard and check that API-GATEWAY, INVENTORY-SERVICE and REQUEST-SERVICE are UP.
+The two gateway links below should then return JSON.
 
 - Eureka dashboard: http://localhost:8761
-- Gateway: http://localhost:8080
+- Inventory via the gateway: http://localhost:8080/api/inventory/units
+- Requests via the gateway: http://localhost:8080/api/requests
 
-Stop with `docker compose down` (add `-v` to also delete the database volumes).
+All seven containers use `restart: unless-stopped`. To pause the project, run
+`docker compose stop`. Resume with `docker compose up -d`. To remove containers
+while keeping both named database volumes, run `docker compose down`.
 
 If image downloads time out on a slow connection, build one service at a time:
 

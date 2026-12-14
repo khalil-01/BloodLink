@@ -4,12 +4,13 @@ services:
   # ---------- Databases: one per microservice (database-per-service) ----------
   inventory-db:
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_DB: inventory_db
       POSTGRES_USER: inventory_user
       POSTGRES_PASSWORD: inventory_pass
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - inventory-data:/var/lib/postgresql/data
     healthcheck:
@@ -20,12 +21,13 @@ services:
 
   request-db:
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_DB: request_db
       POSTGRES_USER: request_user
       POSTGRES_PASSWORD: request_pass
     ports:
-      - "5434:5432"
+      - "127.0.0.1:5434:5432"
     volumes:
       - request-data:/var/lib/postgresql/data
     healthcheck:
@@ -38,8 +40,9 @@ services:
   config-server:
     build: ./config-server
     image: bloodlink/config-server:1.0.0
+    restart: unless-stopped
     ports:
-      - "8888:8888"
+      - "127.0.0.1:8888:8888"
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8888/actuator/health"]
       interval: 5s
@@ -50,10 +53,11 @@ services:
   discovery-server:
     build: ./discovery-server
     image: bloodlink/discovery-server:1.0.0
+    restart: unless-stopped
     environment:
       EUREKA_HOSTNAME: discovery-server
     ports:
-      - "8761:8761"
+      - "127.0.0.1:8761:8761"
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8761/actuator/health"]
       interval: 5s
@@ -68,13 +72,13 @@ services:
       CONFIG_SERVER_URL: http://config-server:8888
       EUREKA_URL: http://discovery-server:8761/eureka
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     depends_on:
       config-server:
         condition: service_healthy
       discovery-server:
         condition: service_healthy
-    restart: on-failure
+    restart: unless-stopped
 
   # ---------- Business microservices ----------
   inventory-service:
@@ -88,7 +92,7 @@ services:
       DB_USER: inventory_user
       DB_PASSWORD: inventory_pass
     ports:
-      - "8081:8081"
+      - "127.0.0.1:8081:8081"
     depends_on:
       config-server:
         condition: service_healthy
@@ -96,7 +100,7 @@ services:
         condition: service_healthy
       inventory-db:
         condition: service_healthy
-    restart: on-failure
+    restart: unless-stopped
 
   request-service:
     build: ./request-service
@@ -109,7 +113,7 @@ services:
       DB_USER: request_user
       DB_PASSWORD: request_pass
     ports:
-      - "8082:8082"
+      - "127.0.0.1:8082:8082"
     depends_on:
       config-server:
         condition: service_healthy
@@ -117,7 +121,7 @@ services:
         condition: service_healthy
       request-db:
         condition: service_healthy
-    restart: on-failure
+    restart: unless-stopped
 
 volumes:
   inventory-data:
