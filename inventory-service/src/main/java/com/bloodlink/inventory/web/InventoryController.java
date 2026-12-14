@@ -17,7 +17,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
 import java.util.List;
@@ -50,8 +49,7 @@ public class InventoryController {
     @PostMapping("/units")
     public ResponseEntity<BloodUnitResponse> createUnit(@Valid @RequestBody CreateBloodUnitRequest request) {
         BloodUnitResponse created = service.createUnit(request);
-        URI location = ServletUriComponentsBuilder.fromCurrentRequest()
-                .path("/{id}").buildAndExpand(created.id()).toUri();
+        URI location = URI.create("/api/inventory/units/" + created.id());
         return ResponseEntity.created(location).body(created);
     }
 

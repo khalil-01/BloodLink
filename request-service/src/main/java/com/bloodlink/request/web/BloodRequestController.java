@@ -14,7 +14,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
 import java.util.List;
@@ -45,8 +44,7 @@ public class BloodRequestController {
     @PostMapping
     public ResponseEntity<BloodRequestResponse> create(@Valid @RequestBody CreateBloodRequestRequest request) {
         BloodRequestResponse created = service.create(request);
-        URI location = ServletUriComponentsBuilder.fromCurrentRequest()
-                .path("/{id}").buildAndExpand(created.id()).toUri();
+        URI location = URI.create("/api/requests/" + created.id());
         return ResponseEntity.created(location).body(created);
     }
 
