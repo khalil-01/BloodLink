@@ -50,6 +50,14 @@ The two gateway links below should then return JSON.
 - Inventory via the gateway: http://localhost:8080/api/inventory/units
 - Requests via the gateway: http://localhost:8080/api/requests
 
+On Windows, run this read-only check from PowerShell after starting Compose.
+It waits for service registration, checks the configuration and gateway routes,
+and verifies the live inventory lookup if a hospital request exists.
+
+```powershell
+.\scripts\check-demo.ps1
+```
+
 All seven containers use `restart: unless-stopped`. To pause the project, run
 `docker compose stop`. Resume with `docker compose up -d`. To remove containers
 while keeping both named database volumes, run `docker compose down`.
@@ -69,6 +77,11 @@ docker compose up -d
 
 ### Inventory Service
 
+F05 covers unit registration and a single screening result. F06 supports the
+filters below and a stock count. Location filters, unit movement history and
+low-stock alerts are planned. A unit code is trimmed before validation and the
+uniqueness check. Reusing a registered code returns HTTP 409.
+
 | Method | Path | Description |
 |---|---|---|
 | GET | `/api/inventory/units?bloodGroup=&component=&status=` | Read: list units (filters optional), soonest expiry first |
@@ -78,6 +91,11 @@ docker compose up -d
 | GET | `/api/inventory/availability?bloodGroup=&component=` | Read: allocatable stock count |
 
 ### Request Service
+
+F07 covers submission and the stock snapshot. F08 covers listing and filtering
+the queue, reading the current status and checking live stock. Requests start as
+`SUBMITTED`. Status transitions, allocations and clarification messages are planned.
+Both create endpoints return a relative `Location` path that works through the gateway.
 
 | Method | Path | Description |
 |---|---|---|
