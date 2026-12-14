@@ -21,4 +21,10 @@ public record CreateBloodUnitRequest(
         @NotNull LocalDate expiryDate,
         @Size(max = 60) String storageLocation
 ) {
+    public CreateBloodUnitRequest {
+        // Validate, look up and persist the same bag label.
+        if (unitCode != null) {
+            unitCode = unitCode.strip();
+        }
+    }
 }

@@ -53,7 +53,7 @@ public class InventoryService {
         if (!request.expiryDate().isAfter(request.collectionDate())) {
             throw new BusinessRuleException("expiryDate must be after collectionDate");
         }
-        BloodUnit unit = new BloodUnit(request.unitCode().trim(), request.bloodGroup(), request.component(),
+        BloodUnit unit = new BloodUnit(request.unitCode(), request.bloodGroup(), request.component(),
                 request.volumeMl(), request.collectionDate(), request.expiryDate(), request.storageLocation());
         return BloodUnitResponse.from(repository.save(unit), LocalDate.now(clock));
     }
